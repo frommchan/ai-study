@@ -65,6 +65,10 @@ Q = Q.reshape(2, 3, 2, 4) #batch, sequence, head, heam_dim
 K = K.reshape(2, 3, 2, 4)
 V = V.reshape(2, 3, 2, 4)
 
+Q = Q.transpose(1, 2)
+K = K.transpose(1, 2)
+V = V.transpose(1, 2)
+
 scores = Q @ K.transpose(-2, -1)
 scores = scores / math.sqrt(Q.size(1)) #scale, 값이 커지는 걸 막고자 sqrt(dim_key) 으로 나눔
 
@@ -95,10 +99,10 @@ class MultiHeadAttention(nn.Module):
         self.num_heads = num_heads
         self.head_dim = self.d_model // self.num_heads
         
-        self.W_Q = nn.Linear(8,8)
-        self.W_K = nn.Linear(8,8)
-        self.W_V = nn.Linear(8,8)
-        self.W_O = nn.Linear(8,8)
+        self.W_Q = nn.Linear(self.d_model, self.d_model)
+        self.W_K = nn.Linear(self.d_model, self.d_model)
+        self.W_V = nn.Linear(self.d_model, self.d_model)
+        self.W_O = nn.Linear(self.d_model, self.d_model)
 
 
     
@@ -111,15 +115,19 @@ class MultiHeadAttention(nn.Module):
         K = K.reshape(X.size(0), X.size(1), self.num_heads, self.head_dim)
         V = V.reshape(X.size(0), X.size(1), self.num_heads, self.head_dim)
 
+        Q = Q.transpose(1, 2)
+        K = K.transpose(1, 2)
+        V = V.transpose(1, 2)
+
         scores = Q @ K.transpose(-2, -1)
         scores = scores / math.sqrt(self.head_dim) #scale, 값이 커지는 걸 막고자 sqrt(dim_key) 으로 나눔
 
         attention_weights = torch.softmax(scores, dim=-1) #-1, 즉 key 로 softmax 진행
         output = attention_weights @ V
 
-        ouput = output.transpose(1,2)
+        output = output.transpose(1,2)
 
-        output = ouput.reshape(
+        output = output.reshape(
             X.size(0),
             X.size(1),
             self.d_model
