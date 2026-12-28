@@ -47,7 +47,71 @@ class DDPM:
 
         return xt, noise
 
-        
+
+# 노이즈 학습 클래스 생성
+class NoisePredictor(nn.Module):
+
+    def __init__(self):
+
+        '''
+        합성곱 연산 후 Relu 함수 반복
+        Conv2d(입력층, 출력층, 필터 크기(n*n), 패딩)
+        노이즈는 음수도 되지만 Relu 함수는 출력이 양수로만 되기에 마지막엔 생략
+
+        exampl1 = nn.Sequential(
+            obj1
+            obj2
+            obj3
+        )
+        a = example1(t)
+        Sequential 내부에서 obj 들을 t를 넣어 차례대로 실행
+
+
+        '''
+
+        super().__init__()
+
+        self.network = nn.Sequential(
+            nn.Conv2d(1, 32, kernel_size=3, padding=1),
+            nn.ReLU(),
+
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.ReLU(),
+
+            nn.Conv2d(64, 32, kernel_size=3, padding=1),
+            nn.ReLU(),
+
+            nn.Conv2d(32, 1, kernel_size=3, padding=1)
+        )
+
+        self.time_mlp = nn.Sequential(
+            nn.Linear(1, 32),
+            nn.ReLU(),
+            nn.Linear(32, 32)
+        )
+
+    def forward(self, x, t):
+
+        '''
+        Linear, Relu 객체에 t를 넣음 (안에 call def)
+        => y = wt+b (t를 (1,32) 로 변형, w, b 자동 생성) <- Linear(1,32)
+           Relu(y) <- Relu()
+           y' = wy+b 
+
+        '''
+        time_embedding = self.time_mlp(t) 
+
+        time_embedding = time_embedding[:, :, None, None]
+
+        x = self.network[0](x)
+        print(x.shape())
+        x = self.network[1](x)
+
+        x = x + time_embedding
+
+        x = self.network[2:](x)
+
+        return x
 
 
 ddpm = DDPM()
