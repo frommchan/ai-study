@@ -194,7 +194,7 @@ optimizer.step() #파라미터 업데이트
 epochs = 5
 
 for epoch in range(epochs):
-    
+
     for images, labels in dataloader:
 
         #이미지마다 무작위 timestep 생성
@@ -213,8 +213,9 @@ for epoch in range(epochs):
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-
+    
     print(f"Epoch [{epoch+1}/{epochs}], Loss: {loss.item():.4f}")
+    #마지막 epoch 에서 loss 가 출력이 안 됐는데 확인하기
 
 
 
