@@ -36,9 +36,13 @@ class DDPM:
 
         '''
 
-        noise = torch.randn_like(x0)
+        noise = torch.randn_like(x0) #같은 shape 의 정규분포
 
-        alpha_bar = self.alpha_bars[t]
+        t = torch.as_tensor(t, device=x0.device)
+        t = t.long().view(-1) #스칼라를 1차원 백터로
+
+        alpha_bar = self.alpha_bars.to(t.device)[t] #shape 32
+        alpha_bar = alpha_bar.view(-1, *((1,) * (x0.ndim - 1))) # shape 32 1 1 1
 
         xt = (
             torch.sqrt(alpha_bar) * x0
@@ -99,14 +103,20 @@ class NoisePredictor(nn.Module):
            y' = wy+b 
 
         '''
+        t = t.float().unsqueeze(-1)
+
         time_embedding = self.time_mlp(t) 
 
         time_embedding = time_embedding[:, :, None, None]
 
         x = self.network[0](x)
-        print(x.shape())
         x = self.network[1](x)
 
+        '''
+        시간 정보를 추가 (추가는 임의로 하였고, 나중에 해도 되고 여러번 해도 되고 상관없음)
+        지금은 처음 Relu 적용 후 추가
+        
+        '''
         x = x + time_embedding
 
         x = self.network[2:](x)
@@ -115,6 +125,7 @@ class NoisePredictor(nn.Module):
 
 
 ddpm = DDPM()
+model = NoisePredictor()
 
 '''
 print("T:", ddpm.T)
@@ -148,12 +159,68 @@ dataset = torchvision.datasets.MNIST(
     transform=transform
 )
 
-x0, label = dataset[0]
+dataloader = torch.utils.data.DataLoader(
+    dataset,
+    batch_size=32,
+    shuffle=True
+)
 
-# 노이즈 추가
-xt_100, noise_100 = ddpm.add_noise(x0, 100)
-xt_500, noise_500 = ddpm.add_noise(x0, 500)
-xt_900, noise_900 = ddpm.add_noise(x0, 900)
+
+images, labels = next(iter(dataloader))
+
+'''
+print(images.shape)
+print(labels.shape)
+
+'''
+
+t = torch.randint(0, ddpm.T, (images.shape[0],))
+xt, noise = ddpm.add_noise(images, t)
+
+predicted_noise = model(images, t)
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+criterion = nn.MSELoss()
+
+
+'''
+loss = criterion(predicted_noise, noise)
+optimizer.zero_grad() #기울기 초기화
+loss.backward() #기울기 계산
+optimizer.step() #파라미터 업데이트
+
+'''
+
+
+epochs = 5
+
+for epoch in range(epochs):
+    
+    for images, labels in dataloader:
+
+        #이미지마다 무작위 timestep 생성
+        t = torch.randint(0, ddpm.T, (images.shape[0],))
+
+        #이미지에 노이즈 추가
+        xt, noise = ddpm.add_noise(images, t)
+
+        #노이즈 예측
+        predicted_noise = model(xt, t)
+
+        #실제 노이즈와 예측 노이즈 비교
+        loss = criterion(predicted_noise, noise)
+
+        #역전파 및 가중치 업데이트
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+    print(f"Epoch [{epoch+1}/{epochs}], Loss: {loss.item():.4f}")
+
+
+
+
+'''
+x0, label = dataset[0]
 
 #fig = 전체, axes = 개별, 12,3 사이즈에 그림이 4개 (1,4) 들어가게 생성
 fig, axes = plt.subplots(1, 4, figsize=(12, 3))
@@ -168,3 +235,4 @@ for ax, img, title in zip(axes, images, titles):
 
 plt.tight_layout()
 plt.show()
+'''
